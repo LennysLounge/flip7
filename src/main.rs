@@ -12,16 +12,15 @@ use crate::{
     strategy::{
         Strategy,
         always_hit::AlwaysHit,
+        max_cards::MaxCards,
         max_points::{MaxPoints, MaxPointsNoBonus},
     },
 };
 
 fn main() {
     let mut statistics = Statistics::default();
-    statistics.add_strategy(AlwaysHit);
+    statistics.add_strategy(MaxCards::new(4));
     statistics.add_strategy(MaxPoints::new(30));
-    statistics.add_strategy(MaxPoints::new(20));
-    statistics.add_strategy(MaxPoints::new(10));
 
     for i in 0..100_000 {
         let mut game = Game::new(&mut statistics);
@@ -40,7 +39,7 @@ fn main() {
         println!(
             "Player {:<30}\nwins: {:>6}/{} \t{:>4.1} \tbust percent: {:>4.1}% \tflip 7 percent: {:>4.1}% \taverage score: {:>3.1} \taverage score without busts: {:>3.1}",
             format!("<{}>", player.strategy.name()),
-            player.wins, 
+            player.wins,
             games_played,
             (player.wins as f32 / games_played as f32) * 100.0,
             (player.busts as f32 / rounds_played as f32) * 100.0,

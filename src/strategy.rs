@@ -1,6 +1,7 @@
 use crate::game::Card;
 
 pub mod always_hit;
+pub mod max_cards;
 pub mod max_points;
 
 pub trait Strategy {
