@@ -1,4 +1,6 @@
-use rand::{rng, seq::SliceRandom};
+use std::{marker::PhantomData, ops::Index};
+
+use rand::{RngCore, SeedableRng, rng, rngs::SmallRng, seq::SliceRandom};
 
 use crate::{
     Statistics,
@@ -7,16 +9,19 @@ use crate::{
 
 pub struct Game<'a> {
     statistics: &'a mut Statistics,
+    seed: u64,
+    rng: SmallRng,
     players: Vec<Player>,
     draw_pile: Vec<Card>,
     discard_pile: Vec<Card>,
     log: bool,
+    game_over: bool,
 }
 impl<'a> Game<'a> {
     pub fn new(statistics: &'a mut Statistics) -> Self {
         let mut deck = full_deck();
-        let mut rng = rng();
-        deck.shuffle(&mut rng);
+        let seed = rng().next_u64();
+        let rng = SmallRng::seed_from_u64(seed);
         let mut players = Vec::new();
         for player_data in statistics.players.iter() {
             players.push(Player {
@@ -28,69 +33,84 @@ impl<'a> Game<'a> {
             })
         }
         Self {
+            seed,
+            rng,
             statistics,
             players,
-            draw_pile: deck,
-            discard_pile: Vec::new(),
+            draw_pile: Vec::new(),
+            discard_pile: deck,
             log: false,
+            game_over: false,
         }
+    }
+
+    pub fn set_seed(&mut self, seed: u64) {
+        self.seed = seed;
+        self.rng = SmallRng::seed_from_u64(seed);
     }
 
     pub fn enable_log(&mut self) {
         self.log = true;
     }
 
-    // pub fn add_player(&mut self, player: Box<dyn Strategy>) {
-    //     self.players.push(Player {
-    //         id: self.players.len() as i32,
-    //         strategy: player,
-    //         points: 0,
-    //         hand: Vec::new(),
-    //         status: PlayerStatus::Active,
-    //     })
-    // }
-    // pub fn add_players(&mut self, players: Vec<Box<dyn Strategy>>) {
-    //     for strat in players {
-    //         self.players.push(Player {
-    //             id: self.players.len() as i32,
-    //             strategy: strat,
-    //             points: 0,
-    //             hand: Vec::new(),
-    //             status: PlayerStatus::Active,
-    //         });
-    //     }
-    // }
-
-    pub fn play_game(mut self) {
+    pub fn start(&mut self) {
+        if self.game_over {
+            return;
+        }
+        if self.log {
+            println!("Game seed: {}", self.seed);
+        }
         for player in self.players.iter_mut() {
             player.points = 0;
         }
-        loop {
-            self.play_round();
-            self.statistics.rounds_played += 1;
-
-            let mut players_who_have_won = self
-                .players
-                .iter()
-                .filter(|p| p.points > 200)
-                .collect::<Vec<_>>();
-            players_who_have_won.sort_by_key(|p| -p.points);
-            let winner = players_who_have_won.first();
-            if let Some(winner) = winner {
-                self.statistics.players[winner.id].wins += 1;
-                if self.log {
-                    println!("Player {} has won with {} points", winner.id, winner.points);
-                }
-                break;
-            }
-            if self.log {
-                println!("No winner yet, new round");
-            }
-        }
-        self.statistics.games_played += 1;
     }
 
-    fn play_round(&mut self) {
+    pub fn play_round(&mut self) {
+        if self.game_over {
+            return;
+        }
+        self.play_round_internal();
+        self.statistics.rounds_played += 1;
+
+        let mut players_who_have_won = self
+            .players
+            .iter()
+            .filter(|p| p.points > 200)
+            .collect::<Vec<_>>();
+        players_who_have_won.sort_by_key(|p| -p.points);
+        let winner = players_who_have_won.first();
+        if let Some(winner) = winner {
+            self.statistics.players[winner.id].wins += 1;
+            if self.log {
+                println!("Player {} has won with {} points", winner.id, winner.points);
+            }
+            self.game_over();
+        }
+    }
+
+    fn game_over(&mut self) {
+        self.statistics.games_played += 1;
+        self.game_over = true;
+    }
+
+    pub fn play_game(mut self) {
+        if self.game_over {
+            return;
+        }
+        self.start();
+        loop {
+            self.play_round();
+            if self.game_over {
+                break;
+            } else {
+                if self.log {
+                    println!("No winner yet, new round");
+                }
+            }
+        }
+    }
+
+    fn play_round_internal(&mut self) {
         for player in self.players.iter() {
             if player.status != PlayerStatus::Active {
                 panic!("Player is not active at the beginning of the round. This is a bug");
@@ -110,8 +130,7 @@ impl<'a> Game<'a> {
                         println!("---- shuffle cards ----");
                     }
                     self.draw_pile.extend(self.discard_pile.drain(0..));
-                    let mut rng = rng();
-                    self.draw_pile.shuffle(&mut rng);
+                    self.draw_pile.shuffle(&mut self.rng);
                 }
                 if player.status != PlayerStatus::Active {
                     continue;
@@ -134,12 +153,23 @@ impl<'a> Game<'a> {
                         let player_busted =
                             player.hand.iter().any(|c| c.is_number_card() && c == &card);
                         if player_busted {
-                            if self.log {
-                                println!("Player {id} busted");
+                            let player_has_second_chance =
+                                player.hand.iter().position(|c| c == &Card::SecondChange);
+                            if let Some(second_chance_position) = player_has_second_chance {
+                                if self.log {
+                                    println!("Player {id} used second chance");
+                                }
+                                self.discard_pile.push(card);
+                                let second_chance = player.hand.remove(second_chance_position);
+                                self.discard_pile.push(second_chance);
+                            } else {
+                                if self.log {
+                                    println!("Player {id} busted");
+                                }
+                                self.discard_pile.push(card);
+                                self.statistics.players[player.id].busts += 1;
+                                player.status = PlayerStatus::Busted;
                             }
-                            self.discard_pile.push(card);
-                            self.statistics.players[player.id].busts += 1;
-                            player.status = PlayerStatus::Busted;
                         } else {
                             player.hand.push(card);
                             let flip7 =
@@ -216,6 +246,11 @@ impl<'a> Game<'a> {
             self.discard_pile.extend(player.hand.drain(0..));
         }
     }
+}
+
+pub enum GameState<'a> {
+    GameOver(Game<'a>),
+    Running(Game<'a>),
 }
 
 struct Player {

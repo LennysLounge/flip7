@@ -19,8 +19,16 @@ use crate::{
 
 fn main() {
     let mut statistics = Statistics::default();
-    statistics.add_strategy(MaxCards::new(4));
-    statistics.add_strategy(MaxPoints::new(30));
+    statistics.add_strategy(AlwaysHit);
+    statistics.add_strategy(MaxPoints::new(20));
+
+    // let mut game = Game::new(&mut statistics);
+    // game.enable_log();
+    // game.set_seed(15900157902811241278);
+    // game.start();
+    // game.play_round();
+
+    //game.play_game();
 
     for i in 0..100_000 {
         let mut game = Game::new(&mut statistics);
