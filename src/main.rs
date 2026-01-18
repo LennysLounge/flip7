@@ -10,7 +10,7 @@ use rand::{rng, seq::SliceRandom};
 use crate::{
     game::Game,
     strategy::{
-        Strategy,
+        ObviousStrategy, Strategy,
         always_hit::AlwaysHit,
         max_cards::MaxCards,
         max_points::{MaxPoints, MaxPointsNoBonus},
@@ -84,11 +84,11 @@ struct Statistics {
     players: Vec<PlayerData>,
 }
 impl Statistics {
-    fn add_strategy(&mut self, strat: impl Strategy + 'static) -> usize {
+    fn add_strategy(&mut self, strat: impl Strategy + Clone + 'static) -> usize {
         let id = self.players.len();
         self.players.push(PlayerData {
             id,
-            strategy: Box::new(strat),
+            strategy: Box::new(ObviousStrategy::new(strat)),
             wins: 0,
             busts: 0,
             flip7s: 0,
