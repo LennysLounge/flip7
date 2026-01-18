@@ -16,4 +16,10 @@ impl Strategy for AlwaysHit {
     fn clone_box(&self) -> Box<dyn Strategy> {
         Box::new(self.clone())
     }
+
+    fn card_drawn(&mut self, card: Card) {}
+
+    fn card_discarded(&mut self, card: Card) {}
+
+    fn reshuffle(&mut self) {}
 }

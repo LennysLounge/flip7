@@ -14,13 +14,15 @@ use crate::{
         always_hit::AlwaysHit,
         max_cards::MaxCards,
         max_points::{MaxPoints, MaxPointsNoBonus},
+        propability::Propability,
     },
 };
 
 fn main() {
     let mut statistics = Statistics::default();
-    statistics.add_strategy(AlwaysHit);
-    statistics.add_strategy(MaxPoints::new(20));
+    //statistics.add_strategy(AlwaysHit);
+    statistics.add_strategy(Propability::hit_when_bust_propability_lower_than(0.2));
+    //statistics.add_strategy(MaxPoints::new(20));
 
     // let mut game = Game::new(&mut statistics);
     // game.enable_log();
@@ -28,10 +30,9 @@ fn main() {
     // game.start();
     // game.play_round();
 
-    //game.play_game();
-
     for i in 0..100_000 {
         let mut game = Game::new(&mut statistics);
+        game.enable_log();
         game.play_game();
         if i % 1000 == 0 {
             print!("\r{:6}/{:6} completed", i, 100_000);

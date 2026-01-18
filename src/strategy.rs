@@ -3,10 +3,15 @@ use crate::game::Card;
 pub mod always_hit;
 pub mod max_cards;
 pub mod max_points;
+pub mod propability;
 
 pub trait Strategy {
+    fn set_log_enabled(&mut self, log_enabled: bool) {}
     fn name<'a>(&'a self) -> &'a str;
     fn hit_or_stay(&self, hand: &Vec<Card>) -> HitOrStay;
+    fn card_drawn(&mut self, card: Card);
+    fn card_discarded(&mut self, card: Card);
+    fn reshuffle(&mut self);
     fn clone_box(&self) -> Box<dyn Strategy>;
 }
 
@@ -66,5 +71,21 @@ where
 
     fn clone_box(&self) -> Box<dyn Strategy> {
         Box::new(self.clone())
+    }
+
+    fn card_drawn(&mut self, card: Card) {
+        self.inner.card_drawn(card);
+    }
+
+    fn card_discarded(&mut self, card: Card) {
+        self.inner.card_discarded(card);
+    }
+
+    fn reshuffle(&mut self) {
+        self.inner.reshuffle();
+    }
+
+    fn set_log_enabled(&mut self, log_enabled: bool) {
+        self.inner.set_log_enabled(log_enabled);
     }
 }
