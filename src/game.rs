@@ -1,375 +1,265 @@
-use std::{marker::PhantomData, ops::Index};
+use std::{collections::HashSet, mem};
 
 use rand::{RngCore, SeedableRng, rng, rngs::SmallRng, seq::SliceRandom};
 
-use crate::{
-    Statistics,
-    strategy::{HitOrStay, Strategy},
-};
+use crate::{card::Card, statistics::Statistics, strategy::HitOrStay};
 
-pub struct Game<'a> {
-    statistics: &'a mut Statistics,
+pub struct Game<'stats> {
     seed: u64,
     rng: SmallRng,
-    players: Vec<Player>,
-    draw_pile: Vec<Card>,
-    discard_pile: Vec<Card>,
     log: bool,
-    game_over: bool,
+    print_seed: bool,
+    players: Vec<Player>,
+    current_player: usize,
+    active_players: u8,
+    first_player: usize,
+    draw_pile: Vec<Card>,
+    in_play_pile: Vec<Card>,
+    discard_pile: Vec<Card>,
+    statistics: &'stats mut Statistics,
 }
-impl<'a> Game<'a> {
-    pub fn new(statistics: &'a mut Statistics) -> Self {
-        let mut deck = full_deck();
+impl<'stats> Game<'stats> {
+    pub fn new(statistics: &'stats mut Statistics) -> Self {
         let seed = rng().next_u64();
-        let rng = SmallRng::seed_from_u64(seed);
-        let mut players = Vec::new();
-        for player_data in statistics.players.iter() {
-            players.push(Player {
-                id: player_data.id,
-                strategy: player_data.strategy.clone_box(),
-                points: 0,
-                hand: Vec::new(),
-                status: PlayerStatus::Active,
-            })
-        }
         Self {
             seed,
-            rng,
-            statistics,
-            players,
-            draw_pile: Vec::new(),
-            discard_pile: deck,
+            rng: SmallRng::seed_from_u64(seed),
             log: false,
-            game_over: false,
+            print_seed: true,
+            players: vec![Player::default(); statistics.player_count()],
+            current_player: statistics.player_count(),
+            active_players: statistics.player_count() as u8,
+            first_player: 0,
+            draw_pile: Vec::with_capacity(94),
+            in_play_pile: Vec::with_capacity(94),
+            discard_pile: Card::FULL_DECK.to_vec(),
+            statistics,
         }
     }
-
     pub fn set_seed(&mut self, seed: u64) {
         self.seed = seed;
         self.rng = SmallRng::seed_from_u64(seed);
     }
-
     pub fn enable_log(&mut self) {
         self.log = true;
     }
-
-    pub fn start(&mut self) {
-        if self.game_over {
-            return;
-        }
+    pub fn run_game(mut self) {
         if self.log {
-            println!("Game seed: {}", self.seed);
+            println!("Run game");
         }
-        for player in self.players.iter_mut() {
-            player.points = 0;
+        while !self.players.iter().any(|p| p.game_points > 200) {
+            self.run_round();
         }
-    }
-
-    pub fn play_round(&mut self) {
-        if self.game_over {
-            return;
-        }
-        self.play_round_internal();
-        self.statistics.rounds_played += 1;
-
-        let mut players_who_have_won = self
-            .players
-            .iter()
-            .filter(|p| p.points > 200)
-            .collect::<Vec<_>>();
-        players_who_have_won.sort_by_key(|p| -p.points);
-        let winner = players_who_have_won.first();
-        if let Some(winner) = winner {
-            self.statistics.players[winner.id].wins += 1;
-            if self.log {
-                println!("Player {} has won with {} points", winner.id, winner.points);
+        let mut most_points_index = 0;
+        let mut most_points = 0;
+        for i in 0..self.players.len() {
+            if self.players[i].game_points > most_points {
+                most_points = self.players[i].game_points;
+                most_points_index = i;
             }
-            self.game_over();
         }
-    }
-
-    fn game_over(&mut self) {
         self.statistics.games_played += 1;
-        self.game_over = true;
-    }
-
-    pub fn play_game(mut self) {
-        if self.game_over {
-            return;
-        }
-        self.start();
-        loop {
-            self.play_round();
-            if self.game_over {
-                break;
-            } else {
-                if self.log {
-                    println!("No winner yet, new round");
-                }
-            }
+        self.statistics.players[most_points_index].wins += 1;
+        if self.log {
+            println!(
+                "Player [{}] '{}' has won",
+                most_points_index,
+                self.statistics.players[most_points_index].strategy.name()
+            );
         }
     }
-
-    fn play_round_internal(&mut self) {
-        for player in self.players.iter() {
-            if player.status != PlayerStatus::Active {
-                panic!("Player is not active at the beginning of the round. This is a bug");
-            }
-            if !player.hand.is_empty() {
-                panic!("Player hand is not empty at the beginning of the round. This is a bug");
-            }
-        }
-
-        let mut one_player_active = true;
-        let mut ended_with_flip7 = false;
-        'round: while !ended_with_flip7 && one_player_active {
-            one_player_active = false;
-            for (id, player) in self.players.iter_mut().enumerate() {
-                if self.draw_pile.is_empty() {
-                    if self.log {
-                        println!("---- shuffle cards ----");
-                    }
-                    self.draw_pile.extend(self.discard_pile.drain(0..));
-                    self.draw_pile.shuffle(&mut self.rng);
-                }
-                if player.status != PlayerStatus::Active {
-                    continue;
-                }
-                one_player_active = true;
-                let action = player.strategy.as_mut().hit_or_stay(&player.hand);
-                if self.log {
-                    println!("Player {id} current hand: {:?}", player.hand);
-                    println!("Player {id} chose {action:?}");
-                }
-                match action {
-                    HitOrStay::Hit => {
-                        let card = self
-                            .draw_pile
-                            .pop()
-                            .expect("The draw pile should always be full");
-                        if self.log {
-                            println!("Player {id} flipped a {card:?}");
-                        }
-                        let player_busted =
-                            player.hand.iter().any(|c| c.is_number_card() && c == &card);
-                        if player_busted {
-                            let player_has_second_chance =
-                                player.hand.iter().position(|c| c == &Card::SecondChange);
-                            if let Some(second_chance_position) = player_has_second_chance {
-                                if self.log {
-                                    println!("Player {id} used second chance");
-                                }
-                                self.discard_pile.push(card);
-                                let second_chance = player.hand.remove(second_chance_position);
-                                self.discard_pile.push(second_chance);
-                            } else {
-                                if self.log {
-                                    println!("Player {id} busted");
-                                }
-                                self.discard_pile.push(card);
-                                self.statistics.players[player.id].busts += 1;
-                                player.status = PlayerStatus::Busted;
-                            }
-                        } else {
-                            player.hand.push(card);
-                            let flip7 =
-                                player.hand.iter().filter(|c| c.is_number_card()).count() == 7;
-                            if flip7 {
-                                self.statistics.players[player.id].flip7s += 1;
-                                if self.log {
-                                    println!("Player {id} flipped 7");
-                                }
-                                player.status = PlayerStatus::Flip7;
-                                break 'round;
-                            }
-                        }
-                    }
-                    HitOrStay::Stay => {
-                        player.status = PlayerStatus::Stayed;
-                    }
-                }
-            }
+    pub fn run_round(&mut self) {
+        if self.log && self.print_seed {
+            println!("Game seed: {}", self.seed);
+            self.print_seed = false;
         }
         if self.log {
-            if ended_with_flip7 {
-                println!("Round over, there was a flip 7");
-            } else if !one_player_active {
-                println!("Round over, all players are done playing");
-            }
-            println!("Points scored:");
+            println!("Run round");
         }
-        for player in self.players.iter_mut() {
-            let score = {
-                if player.status == PlayerStatus::Busted {
-                    0
-                } else {
-                    let mut score: i32 = player.hand.iter().map(|c| c.value()).sum();
-                    let has_times_two = player.hand.iter().any(|c| c == &Card::TimesTwo);
-                    if has_times_two {
-                        score = score * 2;
-                    }
-                    if player.status == PlayerStatus::Flip7 {
-                        score = score + 15;
-                    }
-                    score
-                }
-            };
-            if self.log {
-                if player.status == PlayerStatus::Busted {
-                    println!("    Player {} busted: 0 points", player.id);
-                } else if player.status == PlayerStatus::Flip7 {
+        while self.active_players > 0 {
+            if self.draw_pile.is_empty() {
+                mem::swap(&mut self.draw_pile, &mut self.discard_pile);
+                self.draw_pile.shuffle(&mut self.rng);
+                if self.log {
                     println!(
-                        "    Player {} flipped 7 and scored: {} points",
-                        player.id, score
+                        "reshuffle, draw pile: {} on hands: {}",
+                        self.draw_pile.len(),
+                        self.in_play_pile.len()
                     );
-                } else {
-                    println!("    Player {} scored: {} points", player.id, score);
                 }
             }
-            player.points += score;
-            self.statistics.players[player.id].round_scores.push(score);
+            self.go_to_next_player();
+            self.run_turn();
         }
         if self.log {
-            println!("Total scores:");
-            for player in self.players.iter() {
+            println!("Round done");
+        }
+        for i in 0..self.players.len() {
+            let score = self.players[i].get_score();
+            if self.players[i].state == PlayerState::Bust {
+                self.statistics.players[i].busts += 1;
+            }
+            if self.players[i].state == PlayerState::Flip7 {
+                self.statistics.players[i].flip7s += 1;
+            }
+            self.statistics.players[i].round_scores.push(score);
+            self.players[i].game_points += score;
+            self.players[i].bonus_points = 0;
+            self.players[i].has_times_two = false;
+            self.players[i].has_second_chance = false;
+            self.players[i].numbers.clear();
+            self.players[i].state = PlayerState::Active;
+            if self.log {
                 println!(
-                    "    Player {}, {} points <{}>",
-                    player.id,
-                    player.points,
-                    player.strategy.name()
+                    "  Player [{}] '{}' scored {:>3} points, total: {:>3}",
+                    i,
+                    self.statistics.players[i].strategy.name(),
+                    score,
+                    self.players[i].game_points
                 );
             }
         }
-        // reset
-        for player in self.players.iter_mut() {
-            player.status = PlayerStatus::Active;
-            self.discard_pile.extend(player.hand.drain(0..));
+        self.first_player += 1;
+        if self.first_player >= self.players.len() {
+            self.first_player = 0;
+        }
+        self.current_player = self.first_player + self.players.len() - 1;
+        if self.current_player >= self.players.len() {
+            self.current_player = 0;
+        }
+        if self.log {
+            println!(
+                "Next round start {}",
+                (self.current_player + 1) % self.players.len()
+            );
+        }
+        self.discard_pile.extend(self.in_play_pile.drain(0..));
+        self.active_players = self.players.len() as u8;
+        self.statistics.rounds_played += 1;
+    }
+    fn go_to_next_player(&mut self) {
+        loop {
+            self.current_player += 1;
+            if self.current_player >= self.players.len() {
+                self.current_player = 0;
+            }
+            if self.players[self.current_player].state == PlayerState::Active {
+                break;
+            }
+        }
+    }
+    fn run_turn(&mut self) {
+        if self.log {
+            println!(
+                "Next player: [{}] {}",
+                self.current_player,
+                self.statistics.players[self.current_player].strategy.name()
+            );
+            println!("  hand: {:?}", self.players[self.current_player].numbers);
+        }
+
+        let action = self.statistics.players[self.current_player]
+            .strategy
+            .hit_or_stay();
+        if self.log {
+            println!("  > {:?}", action);
+        }
+        match action {
+            HitOrStay::Stay => {
+                self.players[self.current_player].state = PlayerState::Stay;
+                self.active_players -= 1;
+            }
+            HitOrStay::Hit => {
+                let card = self.draw_pile.pop().expect("Draw pile should not be empty");
+                if self.log {
+                    println!("  drew: {:?}", card);
+                }
+                match card {
+                    Card::Num0
+                    | Card::Num1
+                    | Card::Num2
+                    | Card::Num3
+                    | Card::Num4
+                    | Card::Num5
+                    | Card::Num6
+                    | Card::Num7
+                    | Card::Num8
+                    | Card::Num9
+                    | Card::Num10
+                    | Card::Num11
+                    | Card::Num12 => {
+                        if self.players[self.current_player].numbers.contains(&card) {
+                            if !self.players[self.current_player].has_second_chance {
+                                self.players[self.current_player].state = PlayerState::Bust;
+                                self.active_players -= 1;
+                                if self.log {
+                                    println!("  BUSTED!");
+                                }
+                            }
+                            self.players[self.current_player].has_second_chance = false;
+                        }
+                        self.players[self.current_player]
+                            .numbers
+                            .insert(card.clone());
+                        if self.players[self.current_player].numbers.len() == 7 {
+                            self.players[self.current_player].state = PlayerState::Flip7;
+                            self.active_players = 0;
+                            if self.log {
+                                println!("  FLIP 7, round over");
+                            }
+                        }
+                        if self.log {
+                            println!(
+                                "  hand: {:?} {} points ",
+                                self.players[self.current_player].numbers,
+                                self.players[self.current_player].get_score()
+                            );
+                        }
+                    }
+                    Card::Plus2 | Card::Plus4 | Card::Plus6 | Card::Plus8 | Card::Plus10 => {
+                        self.players[self.current_player].bonus_points += card.value();
+                    }
+                    Card::TimesTwo => self.players[self.current_player].has_times_two = true,
+                    Card::SecondChange => {
+                        self.players[self.current_player].has_second_chance = true
+                    }
+                    Card::Freeze | Card::FlipThree => (),
+                }
+                self.in_play_pile.push(card);
+            }
         }
     }
 }
 
-pub enum GameState<'a> {
-    GameOver(Game<'a>),
-    Running(Game<'a>),
-}
-
+#[derive(Default, Clone)]
 struct Player {
-    id: usize,
-    strategy: Box<dyn Strategy>,
-    points: i32,
-    hand: Vec<Card>,
-    status: PlayerStatus,
+    numbers: HashSet<Card>,
+    bonus_points: i32,
+    has_times_two: bool,
+    has_second_chance: bool,
+    game_points: i32,
+    state: PlayerState,
 }
-
-#[derive(Debug, PartialEq, Eq)]
-enum PlayerStatus {
+impl Player {
+    fn get_score(&self) -> i32 {
+        if self.state == PlayerState::Bust {
+            return 0;
+        }
+        let flip7_bonus = if self.state == PlayerState::Flip7 {
+            15
+        } else {
+            0
+        };
+        let multiplier = if self.has_times_two { 2 } else { 1 };
+        let number_score = self.numbers.iter().map(|n| n.value()).sum::<i32>();
+        number_score * multiplier + self.bonus_points + flip7_bonus
+    }
+}
+#[derive(Default, Clone, PartialEq, Eq)]
+enum PlayerState {
+    #[default]
     Active,
-    Stayed,
-    Busted,
+    Bust,
     Flip7,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Card {
-    Num0,
-    Num1,
-    Num2,
-    Num3,
-    Num4,
-    Num5,
-    Num6,
-    Num7,
-    Num8,
-    Num9,
-    Num10,
-    Num11,
-    Num12,
-    Plus2,
-    Plus4,
-    Plus6,
-    Plus8,
-    Plus10,
-    TimesTwo,
-    Freeze,
-    FlipThree,
-    SecondChange,
-}
-
-impl Card {
-    pub fn is_number_card(&self) -> bool {
-        match self {
-            Card::Num0
-            | Card::Num1
-            | Card::Num2
-            | Card::Num3
-            | Card::Num4
-            | Card::Num5
-            | Card::Num6
-            | Card::Num7
-            | Card::Num8
-            | Card::Num9
-            | Card::Num10
-            | Card::Num11
-            | Card::Num12 => true,
-            Card::Plus2
-            | Card::Plus4
-            | Card::Plus6
-            | Card::Plus8
-            | Card::Plus10
-            | Card::TimesTwo
-            | Card::Freeze
-            | Card::FlipThree
-            | Card::SecondChange => false,
-        }
-    }
-    pub fn value(&self) -> i32 {
-        match self {
-            Card::Num0 => 0,
-            Card::Num1 => 1,
-            Card::Num2 => 2,
-            Card::Num3 => 3,
-            Card::Num4 => 4,
-            Card::Num5 => 5,
-            Card::Num6 => 6,
-            Card::Num7 => 7,
-            Card::Num8 => 8,
-            Card::Num9 => 9,
-            Card::Num10 => 10,
-            Card::Num11 => 11,
-            Card::Num12 => 12,
-            Card::Plus2 => 2,
-            Card::Plus4 => 4,
-            Card::Plus6 => 6,
-            Card::Plus8 => 8,
-            Card::Plus10 => 10,
-            Card::TimesTwo => 0,
-            Card::Freeze => 0,
-            Card::FlipThree => 0,
-            Card::SecondChange => 0,
-        }
-    }
-}
-
-#[rustfmt::skip]
-fn full_deck() -> Vec<Card>{
-    use Card::*;
-    vec![
-        Num0,
-        Num1,
-        Num2, Num2,
-        Num3, Num3, Num3,
-        Num4, Num4, Num4, Num4, 
-        Num5, Num5, Num5, Num5, Num5, 
-        Num6, Num6, Num6, Num6, Num6, Num6, 
-        Num7, Num7, Num7, Num7, Num7, Num7, Num7, 
-        Num8, Num8, Num8, Num8, Num8, Num8, Num8, Num8, 
-        Num9, Num9, Num9, Num9, Num9, Num9, Num9, Num9, Num9, 
-        Num10, Num10, Num10, Num10, Num10, Num10, Num10, Num10, Num10, Num10, 
-        Num11, Num11, Num11, Num11, Num11, Num11, Num11, Num11, Num11, Num11, Num11, 
-        Num12, Num12, Num12, Num12, Num12, Num12, Num12, Num12, Num12, Num12, Num12, Num12, 
-        Plus2, Plus4, Plus6, Plus8, Plus10, TimesTwo,
-        Freeze, Freeze, Freeze, 
-        FlipThree, FlipThree, FlipThree, 
-        SecondChange, SecondChange, SecondChange
-    ]
+    Stay,
 }
