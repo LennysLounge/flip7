@@ -230,6 +230,7 @@ impl<'stats> Game<'stats> {
                 self.in_play_pile.push(card);
             }
         }
+        self.statistics.turns_played += 1;
     }
 }
 

@@ -4,6 +4,7 @@ use crate::strategy::Strategy;
 pub struct Statistics {
     pub games_played: i32,
     pub rounds_played: i32,
+    pub turns_played: i32,
     pub players: Vec<PlayerStatistics>,
 }
 impl Statistics {
@@ -21,9 +22,10 @@ impl Statistics {
     #[rustfmt::skip]
     pub fn print_stats(&self) {
         {
-            let width = (self.games_played.max(self.rounds_played) as f64).log10().ceil() as usize;
+            let width = (self.games_played.max(self.rounds_played).max(self.turns_played) as f64).log10().ceil() as usize;
             println!("Games played:  {:1$}", self.games_played, width);
             println!("Rounds played: {:1$}", self.rounds_played, width);
+            println!("turns played:  {:1$}", self.turns_played, width);
         }
         for (index, player) in self.players.iter().enumerate() {
             let win_percentage = player.wins as f32 / self.games_played as f32 * 100.0;
