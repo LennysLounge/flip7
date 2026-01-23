@@ -15,8 +15,8 @@ fn main() {
     // let mut game = Game::new(&mut stats);
     // game.enable_log();
     // game.set_seed(2310108808791589445);
-    // //game.run_round();
-    // game.run_game();
+    // game.run_round();
+    // //game.run_game();
     // //stats.print_stats();
 
     simulate_games(&mut stats, 1_000_000);

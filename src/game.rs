@@ -151,11 +151,11 @@ impl<'stats> Game<'stats> {
     fn run_turn(&mut self) {
         if self.log {
             println!(
-                "Next player: [{}] {}",
+                "\x1b[1mNext player: [{}] {}\x1b[0m",
                 self.current_player,
                 self.statistics.players[self.current_player].strategy.name()
             );
-            println!("  hand: {}", self.players[self.current_player].numbers);
+            self.print_hand(&self.players[self.current_player]);
         }
 
         let action = self.statistics.players[self.current_player]
@@ -210,13 +210,6 @@ impl<'stats> Game<'stats> {
                                 println!("  FLIP 7, round over");
                             }
                         }
-                        if self.log {
-                            println!(
-                                "  hand: {} {} points ",
-                                self.players[self.current_player].numbers,
-                                self.players[self.current_player].get_score()
-                            );
-                        }
                     }
                     Card::Plus2 | Card::Plus4 | Card::Plus6 | Card::Plus8 | Card::Plus10 => {
                         self.players[self.current_player].bonus_points += card.value();
@@ -227,10 +220,28 @@ impl<'stats> Game<'stats> {
                     }
                     Card::Freeze | Card::FlipThree => (),
                 }
+                if self.log {
+                    self.print_hand(&self.players[self.current_player]);
+                }
                 self.in_play_pile.push(card);
             }
         }
         self.statistics.turns_played += 1;
+    }
+
+    fn print_hand(&self, player: &Player) {
+        println!(
+            "  hand: {}{}{} = {} {}",
+            player.numbers,
+            if player.has_times_two { " *2" } else { "" },
+            if player.bonus_points > 0 {
+                format!(" +{}", player.bonus_points)
+            } else {
+                "".to_string()
+            },
+            player.get_score(),
+            if player.has_second_chance { " <3" } else { "" },
+        );
     }
 }
 
@@ -293,9 +304,9 @@ impl Display for NumberSet {
         for i in 0..=12 {
             if self.bits & 1 << i > 0 {
                 write!(f, "{}", i)?;
-            }
-            if i != 12 {
-                write!(f, ", ")?;
+                if i != 12 {
+                    write!(f, ", ")?;
+                }
             }
         }
         write!(f, "]")
