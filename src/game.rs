@@ -1,4 +1,4 @@
-use std::{collections::HashSet, mem};
+use std::{collections::HashSet, fmt::Display, mem};
 
 use rand::{RngCore, SeedableRng, rng, rngs::SmallRng, seq::SliceRandom};
 
@@ -155,7 +155,7 @@ impl<'stats> Game<'stats> {
                 self.current_player,
                 self.statistics.players[self.current_player].strategy.name()
             );
-            println!("  hand: {:?}", self.players[self.current_player].numbers);
+            println!("  hand: {}", self.players[self.current_player].numbers);
         }
 
         let action = self.statistics.players[self.current_player]
@@ -188,7 +188,10 @@ impl<'stats> Game<'stats> {
                     | Card::Num10
                     | Card::Num11
                     | Card::Num12 => {
-                        if self.players[self.current_player].numbers.contains(&card) {
+                        if self.players[self.current_player]
+                            .numbers
+                            .has_number(card.value())
+                        {
                             if !self.players[self.current_player].has_second_chance {
                                 self.players[self.current_player].state = PlayerState::Bust;
                                 self.active_players -= 1;
@@ -198,10 +201,8 @@ impl<'stats> Game<'stats> {
                             }
                             self.players[self.current_player].has_second_chance = false;
                         }
-                        self.players[self.current_player]
-                            .numbers
-                            .insert(card.clone());
-                        if self.players[self.current_player].numbers.len() == 7 {
+                        self.players[self.current_player].numbers.add(card.value());
+                        if self.players[self.current_player].numbers.count == 7 {
                             self.players[self.current_player].state = PlayerState::Flip7;
                             self.active_players = 0;
                             if self.log {
@@ -210,7 +211,7 @@ impl<'stats> Game<'stats> {
                         }
                         if self.log {
                             println!(
-                                "  hand: {:?} {} points ",
+                                "  hand: {} {} points ",
                                 self.players[self.current_player].numbers,
                                 self.players[self.current_player].get_score()
                             );
@@ -233,7 +234,7 @@ impl<'stats> Game<'stats> {
 
 #[derive(Default, Clone)]
 struct Player {
-    numbers: HashSet<Card>,
+    numbers: NumberSet,
     bonus_points: i32,
     has_times_two: bool,
     has_second_chance: bool,
@@ -251,7 +252,7 @@ impl Player {
             0
         };
         let multiplier = if self.has_times_two { 2 } else { 1 };
-        let number_score = self.numbers.iter().map(|n| n.value()).sum::<i32>();
+        let number_score = self.numbers.score();
         number_score * multiplier + self.bonus_points + flip7_bonus
     }
 }
@@ -262,4 +263,45 @@ enum PlayerState {
     Bust,
     Flip7,
     Stay,
+}
+#[derive(Default, Clone, Debug)]
+struct NumberSet {
+    bits: u16,
+    count: u8,
+}
+impl NumberSet {
+    fn has_number(&self, num: i32) -> bool {
+        self.bits & 1 << num > 0
+    }
+    fn add(&mut self, num: i32) {
+        self.bits |= 1 << num;
+        self.count += 1;
+    }
+    fn clear(&mut self) {
+        self.bits = 0;
+        self.count = 0;
+    }
+    fn score(&self) -> i32 {
+        let mut score = 0;
+        for i in 0..=12 {
+            if self.bits & 1 << i > 0 {
+                score += i
+            }
+        }
+        score
+    }
+}
+impl Display for NumberSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[")?;
+        for i in 0..=12 {
+            if self.bits & 1 << i > 0 {
+                write!(f, "{}", i)?;
+            }
+            if i != 12 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "]")
+    }
 }
