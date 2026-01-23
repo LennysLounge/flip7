@@ -1,4 +1,4 @@
-use std::{collections::HashSet, fmt::Display, mem};
+use std::{fmt::Display, mem};
 
 use rand::{RngCore, SeedableRng, rng, rngs::SmallRng, seq::SliceRandom};
 
@@ -200,8 +200,9 @@ impl<'stats> Game<'stats> {
                                 }
                             }
                             self.players[self.current_player].has_second_chance = false;
+                        } else {
+                            self.players[self.current_player].numbers.add(card.value());
                         }
-                        self.players[self.current_player].numbers.add(card.value());
                         if self.players[self.current_player].numbers.count == 7 {
                             self.players[self.current_player].state = PlayerState::Flip7;
                             self.active_players = 0;
