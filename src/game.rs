@@ -253,7 +253,7 @@ impl Player {
             0
         };
         let multiplier = if self.has_times_two { 2 } else { 1 };
-        let number_score = self.numbers.score();
+        let number_score = self.numbers.score as i32;
         number_score * multiplier + self.bonus_points + flip7_bonus
     }
 }
@@ -269,6 +269,7 @@ enum PlayerState {
 struct NumberSet {
     bits: u16,
     count: u8,
+    score: u8,
 }
 impl NumberSet {
     fn has_number(&self, num: i32) -> bool {
@@ -277,19 +278,12 @@ impl NumberSet {
     fn add(&mut self, num: i32) {
         self.bits |= 1 << num;
         self.count += 1;
+        self.score += num as u8;
     }
     fn clear(&mut self) {
         self.bits = 0;
         self.count = 0;
-    }
-    fn score(&self) -> i32 {
-        let mut score = 0;
-        for i in 0..=12 {
-            if self.bits & 1 << i > 0 {
-                score += i
-            }
-        }
-        score
+        self.score = 0;
     }
 }
 impl Display for NumberSet {
