@@ -7,10 +7,10 @@ pub struct ExpectedValue {
 }
 impl ExpectedValue {
     pub fn new(bias: f32) -> Self {
-        Self { 
+        Self {
             name: format!("expected value ({:.2})", bias),
             bias,
-         }
+        }
     }
     pub fn hit_or_stay(&self, log: bool, player: &Player, draw_pile: &Vec<Card>) -> HitOrStay {
         let mut ev_sum = 0;
@@ -40,6 +40,10 @@ impl ExpectedValue {
                         }
                     } else {
                         ev_sum += current_score + card.value();
+                        // this card would flip 7
+                        if player.numbers.count == 6 {
+                            ev_sum += 15;
+                        }
                     }
                 }
                 Card::Plus2 | Card::Plus4 | Card::Plus6 | Card::Plus8 | Card::Plus10 => {

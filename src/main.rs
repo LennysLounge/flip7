@@ -50,13 +50,13 @@ fn simulate_games(stats: &mut Statistics, count: i32) {
 
 #[allow(unused)]
 fn find_best() {
-    let start = 10;
-    let end = 40;
-    let step = 1;
+    let start = -3.0;
+    let end = 1.0;
+    let step = 0.02;
     let mut i = start;
     while i < end {
         let mut stats = Statistics::default();
-        stats.add_strategy(Strategy::point_max(i));
+        stats.add_strategy(Strategy::expected_value(i));
 
         for _ in 0..100_000 {
             let game = Game::new(&mut stats);
@@ -64,7 +64,7 @@ fn find_best() {
         }
         let avg_round_score =
             stats.players[0].round_scores.iter().sum::<i32>() as f32 / stats.rounds_played as f32;
-        println!("points: {:.2}   avg round score: {}", i, avg_round_score);
+        println!("bias: {:.2}   avg round score: {}", i, avg_round_score);
         i += step;
     }
 }
