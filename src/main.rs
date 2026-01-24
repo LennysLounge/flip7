@@ -10,16 +10,21 @@ pub mod strategy;
 fn main() {
     let mut stats = Statistics::default();
     //stats.add_strategy(Strategy::AlwaysHit);
-    stats.add_strategy(Strategy::max_bust_chance(1.0));
+    // stats.add_strategy(Strategy::point_max(27));
+    // stats.add_strategy(Strategy::max_bust_chance(0.23));
+    // stats.add_strategy(Strategy::expected_value(0.0));
+    stats.add_strategy(Strategy::expected_value(-1.0));
 
     // let mut game = Game::new(&mut stats);
     // game.enable_log();
-    // //game.set_seed(2310108808791589445);
+    // game.set_seed(2310108808791589445);
     // //game.run_round();
     // game.run_game();
     // stats.print_stats();
 
     simulate_games(&mut stats, 1_000_000);
+
+    //find_best();
 }
 
 #[allow(unused)]
@@ -41,4 +46,25 @@ fn simulate_games(stats: &mut Statistics, count: i32) {
     println!("");
 
     stats.print_stats();
+}
+
+#[allow(unused)]
+fn find_best() {
+    let start = 10;
+    let end = 40;
+    let step = 1;
+    let mut i = start;
+    while i < end {
+        let mut stats = Statistics::default();
+        stats.add_strategy(Strategy::point_max(i));
+
+        for _ in 0..100_000 {
+            let game = Game::new(&mut stats);
+            game.run_game();
+        }
+        let avg_round_score =
+            stats.players[0].round_scores.iter().sum::<i32>() as f32 / stats.rounds_played as f32;
+        println!("points: {:.2}   avg round score: {}", i, avg_round_score);
+        i += step;
+    }
 }

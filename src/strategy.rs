@@ -1,9 +1,12 @@
 use crate::{
     card::Card,
     game::Player,
-    strategy::{max_bust_chance::MaxBustChance, point_max::PointMax},
+    strategy::{
+        expected_value::ExpectedValue, max_bust_chance::MaxBustChance, point_max::PointMax,
+    },
 };
 
+mod expected_value;
 mod max_bust_chance;
 mod point_max;
 
@@ -12,6 +15,7 @@ pub enum Strategy {
     AlwaysHit,
     PointMax(PointMax),
     MaxBustChance(MaxBustChance),
+    ExpectedValue(ExpectedValue),
 }
 
 impl Strategy {
@@ -21,11 +25,15 @@ impl Strategy {
     pub fn max_bust_chance(max_bust_chance: f32) -> Self {
         Self::MaxBustChance(MaxBustChance::new(max_bust_chance))
     }
+    pub fn expected_value(bias: f32) -> Self {
+        Self::ExpectedValue(ExpectedValue::new(bias))
+    }
     pub fn name(&self) -> &str {
         match self {
             Strategy::AlwaysHit => "always hit",
             Strategy::PointMax(s) => &s.name,
             Strategy::MaxBustChance(s) => &s.name,
+            Strategy::ExpectedValue(s) => &s.name,
         }
     }
 
@@ -48,6 +56,7 @@ impl Strategy {
             Strategy::AlwaysHit => HitOrStay::Hit,
             Strategy::PointMax(s) => s.hit_or_stay(player),
             Strategy::MaxBustChance(s) => s.hit_or_stay(log, player, draw_pile),
+            Strategy::ExpectedValue(s) => s.hit_or_stay(log, player, draw_pile),
         }
     }
 }

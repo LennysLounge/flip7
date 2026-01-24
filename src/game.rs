@@ -285,7 +285,7 @@ enum PlayerState {
 pub struct NumberSet {
     bits: u16,
     pub count: u8,
-    score: u8,
+    pub score: u8,
 }
 impl NumberSet {
     pub fn has_number(&self, num: i32) -> bool {
