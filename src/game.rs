@@ -160,7 +160,7 @@ impl<'stats> Game<'stats> {
 
         let action = self.statistics.players[self.current_player]
             .strategy
-            .hit_or_stay();
+            .hit_or_stay(&self.players[self.current_player]);
         if self.log {
             println!("  > {:?}", action);
         }
@@ -246,16 +246,16 @@ impl<'stats> Game<'stats> {
 }
 
 #[derive(Default, Clone)]
-struct Player {
-    numbers: NumberSet,
-    bonus_points: i32,
-    has_times_two: bool,
-    has_second_chance: bool,
-    game_points: i32,
+pub struct Player {
+    pub numbers: NumberSet,
+    pub bonus_points: i32,
+    pub has_times_two: bool,
+    pub has_second_chance: bool,
+    pub game_points: i32,
     state: PlayerState,
 }
 impl Player {
-    fn get_score(&self) -> i32 {
+    pub fn get_score(&self) -> i32 {
         if self.state == PlayerState::Bust {
             return 0;
         }
@@ -278,13 +278,13 @@ enum PlayerState {
     Stay,
 }
 #[derive(Default, Clone, Debug)]
-struct NumberSet {
+pub struct NumberSet {
     bits: u16,
     count: u8,
     score: u8,
 }
 impl NumberSet {
-    fn has_number(&self, num: i32) -> bool {
+    pub fn has_number(&self, num: i32) -> bool {
         self.bits & 1 << num > 0
     }
     fn add(&mut self, num: i32) {
@@ -301,12 +301,14 @@ impl NumberSet {
 impl Display for NumberSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "[")?;
+        let mut first = true;
         for i in 0..=12 {
             if self.bits & 1 << i > 0 {
-                write!(f, "{}", i)?;
-                if i != 12 {
+                if !first {
                     write!(f, ", ")?;
                 }
+                first = false;
+                write!(f, "{}", i)?;
             }
         }
         write!(f, "]")

@@ -10,7 +10,7 @@ pub mod strategy;
 fn main() {
     let mut stats = Statistics::default();
     stats.add_strategy(Strategy::AlwaysHit);
-    stats.add_strategy(Strategy::AlwaysHit);
+    stats.add_strategy(Strategy::point_max(20));
 
     // let mut game = Game::new(&mut stats);
     // game.enable_log();
@@ -22,6 +22,7 @@ fn main() {
     simulate_games(&mut stats, 1_000_000);
 }
 
+#[allow(unused)]
 fn simulate_games(stats: &mut Statistics, count: i32) {
     let start = Instant::now();
 
