@@ -284,7 +284,7 @@ enum PlayerState {
 #[derive(Default, Clone, Debug)]
 pub struct NumberSet {
     bits: u16,
-    count: u8,
+    pub count: u8,
     score: u8,
 }
 impl NumberSet {

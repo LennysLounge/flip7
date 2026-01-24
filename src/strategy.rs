@@ -30,6 +30,20 @@ impl Strategy {
     }
 
     pub fn hit_or_stay(&self, log: bool, player: &Player, draw_pile: &Vec<Card>) -> HitOrStay {
+        if player.has_second_chance {
+            return HitOrStay::Hit;
+        }
+        let mut effective_count = player.numbers.count;
+        if player.numbers.has_number(0) {
+            effective_count -= 1;
+        }
+        if player.numbers.has_number(1) {
+            effective_count -= 1;
+        }
+        if effective_count < 1 {
+            return HitOrStay::Hit;
+        }
+
         match self {
             Strategy::AlwaysHit => HitOrStay::Hit,
             Strategy::PointMax(s) => s.hit_or_stay(player),
