@@ -1,28 +1,39 @@
-use crate::{game::Player, strategy::point_max::PointMax};
+use crate::{
+    card::Card,
+    game::Player,
+    strategy::{max_bust_chance::MaxBustChance, point_max::PointMax},
+};
 
+mod max_bust_chance;
 mod point_max;
 
 #[derive(Clone)]
 pub enum Strategy {
     AlwaysHit,
     PointMax(PointMax),
+    MaxBustChance(MaxBustChance),
 }
 
 impl Strategy {
     pub fn point_max(point_max: i32) -> Self {
         Self::PointMax(PointMax::new(point_max))
     }
+    pub fn max_bust_chance(max_bust_chance: f32) -> Self {
+        Self::MaxBustChance(MaxBustChance::new(max_bust_chance))
+    }
     pub fn name(&self) -> &str {
         match self {
             Strategy::AlwaysHit => "always hit",
             Strategy::PointMax(s) => &s.name,
+            Strategy::MaxBustChance(s) => &s.name,
         }
     }
 
-    pub fn hit_or_stay(&self, player: &Player) -> HitOrStay {
+    pub fn hit_or_stay(&self, log: bool, player: &Player, draw_pile: &Vec<Card>) -> HitOrStay {
         match self {
             Strategy::AlwaysHit => HitOrStay::Hit,
             Strategy::PointMax(s) => s.hit_or_stay(player),
+            Strategy::MaxBustChance(s) => s.hit_or_stay(log, player, draw_pile),
         }
     }
 }

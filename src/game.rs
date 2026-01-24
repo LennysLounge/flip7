@@ -160,7 +160,11 @@ impl<'stats> Game<'stats> {
 
         let action = self.statistics.players[self.current_player]
             .strategy
-            .hit_or_stay(&self.players[self.current_player]);
+            .hit_or_stay(
+                self.log,
+                &self.players[self.current_player],
+                &self.draw_pile,
+            );
         if self.log {
             println!("  > {:?}", action);
         }
