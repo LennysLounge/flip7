@@ -34,8 +34,8 @@ impl Strategy {
     pub fn expected_value(bias: f32) -> Self {
         Self::EV(ExpectedValue::new(bias))
     }
-    pub fn expected_value_modified(bias: f32) -> Self {
-        Self::EVMod(EVMod::new(bias))
+    pub fn expected_value_modified(bias: f32, correction: i32) -> Self {
+        Self::EVMod(EVMod::new(bias, correction))
     }
     pub fn expected_value_with_lookahead(bias: f32, depth: i32) -> Self {
         Self::EVWithLookahead(EVWithLookahead::new(bias, depth))

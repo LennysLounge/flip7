@@ -13,11 +13,12 @@ fn main() {
     // stats.add_strategy(Strategy::point_max(27));
     // stats.add_strategy(Strategy::max_bust_chance(0.23));
     // stats.add_strategy(Strategy::expected_value(0.0));
-    //stats.add_strategy(Strategy::expected_value(-1.0));
+    stats.add_strategy(Strategy::expected_value(-1.0));
     //stats.add_strategy(Strategy::expected_value_with_lookahead(-1.0, 1));
+    //stats.add_strategy(Strategy::expected_value_modified(0.0, 9));
 
-    stats.add_strategy(Strategy::expected_value(0.0));
-    stats.add_strategy(Strategy::expected_value_modified(0.0));
+    //stats.add_strategy(Strategy::expected_value(0.0));
+    
 
     // let mut game = Game::new(&mut stats);
     // game.enable_log();
@@ -28,7 +29,7 @@ fn main() {
 
     simulate_games(&mut stats, 1_000_000);
 
-    //find_best();
+    //find_best2();
 }
 
 #[allow(unused)]
@@ -54,13 +55,13 @@ fn simulate_games(stats: &mut Statistics, count: i32) {
 
 #[allow(unused)]
 fn find_best() {
-    let start = -3.0;
-    let end = 1.0;
-    let step = 0.02;
+    let start = -10;
+    let end = 30;
+    let step = 1;
     let mut i = start;
     while i < end {
         let mut stats = Statistics::default();
-        stats.add_strategy(Strategy::expected_value(i));
+        stats.add_strategy(Strategy::expected_value_modified(0.0, i));
 
         for _ in 0..100_000 {
             let game = Game::new(&mut stats);
@@ -68,7 +69,35 @@ fn find_best() {
         }
         let avg_round_score =
             stats.players[0].round_scores.iter().sum::<i32>() as f32 / stats.rounds_played as f32;
-        println!("bias: {:.2}   avg round score: {}", i, avg_round_score);
+        println!(
+            "correction: {:.2}   avg round score: {}",
+            i, avg_round_score
+        );
         i += step;
     }
 }
+
+#[allow(unused)]
+fn find_best2() {
+    let start = -3.0;
+    let end = 1.0;
+    let step = 0.02;
+    let mut i = start;
+    while i < end {
+        let mut stats = Statistics::default();
+        stats.add_strategy(Strategy::expected_value_modified(i, 9));
+
+        for _ in 0..100_000 {
+            let game = Game::new(&mut stats);
+            game.run_game();
+        }
+        let avg_round_score =
+            stats.players[0].round_scores.iter().sum::<i32>() as f32 / stats.rounds_played as f32;
+        println!(
+            "bias: {:.2}   avg round score: {}",
+            i, avg_round_score
+        );
+        i += step;
+    }
+}
+

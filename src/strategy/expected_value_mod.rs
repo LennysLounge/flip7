@@ -4,12 +4,17 @@ use crate::{card::Card, game::Player, strategy::HitOrStay};
 pub struct EVMod {
     pub name: String,
     bias: f32,
+    correction: i32,
 }
 impl EVMod {
-    pub fn new(bias: f32) -> Self {
+    pub fn new(bias: f32, correction: i32) -> Self {
         Self {
-            name: format!("expected value modified ({:.2})", bias),
+            name: format!(
+                "expected value modified (bias: {:.2}, correction: {})",
+                bias, correction
+            ),
             bias,
+            correction,
         }
     }
     pub fn hit_or_stay(&self, log: bool, player: &Player, draw_pile: &Vec<Card>) -> HitOrStay {
@@ -53,7 +58,7 @@ impl EVMod {
                     ev_sum += player.numbers.score as i32 * 2 + player.bonus_points;
                 }
                 Card::Freeze | Card::FlipThree | Card::SecondChange => {
-                    ev_sum += current_score;
+                    ev_sum += current_score + self.correction;
                 }
             }
         }
