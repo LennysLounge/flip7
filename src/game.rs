@@ -256,7 +256,7 @@ pub struct Player {
     pub has_times_two: bool,
     pub has_second_chance: bool,
     pub game_points: i32,
-    state: PlayerState,
+    pub state: PlayerState,
 }
 impl Player {
     pub fn get_score(&self) -> i32 {
@@ -273,8 +273,8 @@ impl Player {
         number_score * multiplier + self.bonus_points + flip7_bonus
     }
 }
-#[derive(Default, Clone, PartialEq, Eq)]
-enum PlayerState {
+#[derive(Default, Clone, PartialEq, Eq, Debug)]
+pub enum PlayerState {
     #[default]
     Active,
     Bust,
@@ -291,7 +291,7 @@ impl NumberSet {
     pub fn has_number(&self, num: i32) -> bool {
         self.bits & 1 << num > 0
     }
-    fn add(&mut self, num: i32) {
+    pub fn add(&mut self, num: i32) {
         self.bits |= 1 << num;
         self.count += 1;
         self.score += num as u8;

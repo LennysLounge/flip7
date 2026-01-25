@@ -13,14 +13,18 @@ fn main() {
     // stats.add_strategy(Strategy::point_max(27));
     // stats.add_strategy(Strategy::max_bust_chance(0.23));
     // stats.add_strategy(Strategy::expected_value(0.0));
-    stats.add_strategy(Strategy::expected_value(-1.0));
+    //stats.add_strategy(Strategy::expected_value(-1.0));
+    //stats.add_strategy(Strategy::expected_value_with_lookahead(-1.0, 1));
+
+    stats.add_strategy(Strategy::expected_value(0.0));
+    stats.add_strategy(Strategy::expected_value_modified(0.0));
 
     // let mut game = Game::new(&mut stats);
     // game.enable_log();
     // game.set_seed(2310108808791589445);
     // //game.run_round();
     // game.run_game();
-    // stats.print_stats();
+    // //stats.print_stats();
 
     simulate_games(&mut stats, 1_000_000);
 

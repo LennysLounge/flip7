@@ -2,11 +2,15 @@ use crate::{
     card::Card,
     game::Player,
     strategy::{
-        expected_value::ExpectedValue, max_bust_chance::MaxBustChance, point_max::PointMax,
+        expected_value::ExpectedValue, expected_value_mod::EVMod,
+        expected_value_with_lookahead::EVWithLookahead, max_bust_chance::MaxBustChance,
+        point_max::PointMax,
     },
 };
 
 mod expected_value;
+mod expected_value_mod;
+mod expected_value_with_lookahead;
 mod max_bust_chance;
 mod point_max;
 
@@ -15,7 +19,9 @@ pub enum Strategy {
     AlwaysHit,
     PointMax(PointMax),
     MaxBustChance(MaxBustChance),
-    ExpectedValue(ExpectedValue),
+    EV(ExpectedValue),
+    EVWithLookahead(EVWithLookahead),
+    EVMod(EVMod),
 }
 
 impl Strategy {
@@ -26,14 +32,22 @@ impl Strategy {
         Self::MaxBustChance(MaxBustChance::new(max_bust_chance))
     }
     pub fn expected_value(bias: f32) -> Self {
-        Self::ExpectedValue(ExpectedValue::new(bias))
+        Self::EV(ExpectedValue::new(bias))
+    }
+    pub fn expected_value_modified(bias: f32) -> Self {
+        Self::EVMod(EVMod::new(bias))
+    }
+    pub fn expected_value_with_lookahead(bias: f32, depth: i32) -> Self {
+        Self::EVWithLookahead(EVWithLookahead::new(bias, depth))
     }
     pub fn name(&self) -> &str {
         match self {
             Strategy::AlwaysHit => "always hit",
             Strategy::PointMax(s) => &s.name,
             Strategy::MaxBustChance(s) => &s.name,
-            Strategy::ExpectedValue(s) => &s.name,
+            Strategy::EV(s) => &s.name,
+            Strategy::EVWithLookahead(s) => &s.name,
+            Strategy::EVMod(s) => &s.name,
         }
     }
 
@@ -56,7 +70,9 @@ impl Strategy {
             Strategy::AlwaysHit => HitOrStay::Hit,
             Strategy::PointMax(s) => s.hit_or_stay(player),
             Strategy::MaxBustChance(s) => s.hit_or_stay(log, player, draw_pile),
-            Strategy::ExpectedValue(s) => s.hit_or_stay(log, player, draw_pile),
+            Strategy::EV(s) => s.hit_or_stay(log, player, draw_pile),
+            Strategy::EVWithLookahead(s) => s.hit_or_stay(log, player, draw_pile),
+            Strategy::EVMod(s) => s.hit_or_stay(log, player, draw_pile),
         }
     }
 }
